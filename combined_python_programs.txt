@@ -1,0 +1,493 @@
+==============================
+exp5_constituency_parsing.py
+==============================
+
+"""Experiment 5 - Constituency Parsing."""
+
+import nltk
+from nltk import CFG
+from nltk.parse.chart import ChartParser
+
+
+cfg = CFG.fromstring(
+    """
+    S -> NP VP
+    PP -> P NP
+    NP -> Det N | Det N PP | 'I'
+    VP -> V NP | VP PP
+    Det -> 'an' | 'my'
+    N -> 'elephant' | 'pajamas'
+    V -> 'shot'
+    P -> 'in'
+    """
+)
+
+sentence = "I shot an elephant in my pajamas"
+tokens = nltk.word_tokenize(sentence)
+parser = ChartParser(cfg)
+
+for tree in parser.parse(tokens):
+    print(tree)
+
+
+==================================
+exp5_probabilistic_parsing.py
+==================================
+
+"""Experiment 5 - Probabilistic Parsing."""
+
+import nltk
+from nltk import PCFG
+from nltk.parse import ViterbiParser
+
+
+pcfg = PCFG.fromstring(
+    """
+    S -> NP VP [1.0]
+    PP -> P NP [1.0]
+    NP -> Det N [0.5] | Det N PP [0.25] | 'I' [0.25]
+    VP -> V NP [0.5] | VP PP [0.5]
+    Det -> 'an' [0.5] | 'my' [0.5]
+    N -> 'elephant' [0.5] | 'pajamas' [0.5]
+    V -> 'shot' [1.0]
+    P -> 'in' [1.0]
+    """
+)
+
+parser = ViterbiParser(pcfg)
+sentence = "I shot an elephant in my pajamas".split()
+
+for tree in parser.parse(sentence):
+    print(tree)
+
+
+==============================
+exp6.py
+==============================
+
+"""Experiment 6 - Bag of Words."""
+
+from sklearn.feature_extraction.text import CountVectorizer
+
+
+corpus = [
+    "This is the first document",
+    "This document is the second document",
+    "And this is the third one",
+    "Is this the first document?",
+]
+
+vectorizer = CountVectorizer()
+x = vectorizer.fit_transform(corpus)
+feature_names = vectorizer.get_feature_names_out()
+
+print("Bag of Words (BoW) matrix:")
+print(x.toarray())
+print("\nFeatures:")
+print(feature_names)
+
+
+==============================
+exp8.py
+==============================
+
+"""Experiment 8 - Named Entity Recognition."""
+
+import nltk
+from nltk.chunk import ne_chunk
+from nltk.tag import pos_tag
+from nltk.tokenize import word_tokenize
+
+
+text = "Apple is planning to build a new office in San Francisco and hire 100 employees"
+tokens = word_tokenize(text)
+tagged = pos_tag(tokens)
+named_entities = ne_chunk(tagged)
+
+for entity in named_entities:
+    if isinstance(entity, nltk.tree.Tree):
+        label = entity.label()
+        entity_text = " ".join(word for word, _ in entity)
+        print("Entity:", entity_text, "| Label:", label)
+
+
+==============================
+exp9.py
+==============================
+
+"""Experiment 9 - TF-IDF."""
+
+import math
+from collections import Counter
+
+
+class Solution:
+    def TF_IDF(self, documents):
+        n_docs = len(documents)
+
+        tf = {}
+        for doc in documents:
+            words = doc.split()
+            total_words = len(words)
+            word_count = Counter(words)
+
+            for word in word_count:
+                if word not in tf:
+                    tf[word] = 0
+                tf[word] += word_count[word] / total_words
+
+        unique_words = set()
+        for doc in documents:
+            for word in doc.split():
+                unique_words.add(word)
+
+        idf = {}
+        for word in unique_words:
+            doc_count = 0
+            for doc in documents:
+                if word in doc.split():
+                    doc_count += 1
+            idf[word] = math.log(n_docs / doc_count)
+
+        tfidf = {word: (tf[word] / n_docs) * idf[word] for word in tf}
+        return tfidf
+
+
+documents = [
+    "python is program",
+    "machine is fun fun",
+    "python is machine",
+]
+
+sol = Solution()
+tfidf_values = sol.TF_IDF(documents)
+
+print("TF-IDF values of each word in the document:")
+for word, value in tfidf_values.items():
+    print(f"{word}: {value:.4f}")
+
+
+==============================
+exp10.py
+==============================
+
+"""Experiment 10 - POS Tagging using HMM."""
+
+import numpy as np
+
+
+class HMM_POS_Tagger:
+    def __init__(self):
+        self.states = {}
+        self.observations = {}
+        self.start_prob = {}
+        self.transition_prob = None
+        self.emission_prob = None
+
+    def train(self, tagged_corpus):
+        for sentence in tagged_corpus:
+            for word, pos_tag in sentence:
+                if pos_tag not in self.states:
+                    self.states[pos_tag] = len(self.states)
+
+                if word not in self.observations:
+                    self.observations[word] = len(self.observations)
+
+        num_states = len(self.states)
+        num_observations = len(self.observations)
+
+        self.transition_prob = np.zeros((num_states, num_states))
+        self.emission_prob = np.zeros((num_states, num_observations))
+        start_counts = np.zeros(num_states)
+
+        for sentence in tagged_corpus:
+            prev_tag = None
+
+            for word, pos_tag in sentence:
+                pos_idx = self.states[pos_tag]
+                word_idx = self.observations[word]
+
+                if prev_tag is None:
+                    start_counts[pos_idx] += 1
+                else:
+                    prev_idx = self.states[prev_tag]
+                    self.transition_prob[prev_idx][pos_idx] += 1
+
+                self.emission_prob[pos_idx][word_idx] += 1
+                prev_tag = pos_tag
+
+        self.start_prob = start_counts / start_counts.sum()
+
+        row_sums = self.transition_prob.sum(axis=1, keepdims=True)
+        self.transition_prob = np.divide(
+            self.transition_prob,
+            row_sums,
+            where=row_sums != 0,
+        )
+
+        row_sums = self.emission_prob.sum(axis=1, keepdims=True)
+        self.emission_prob = np.divide(
+            self.emission_prob,
+            row_sums,
+            where=row_sums != 0,
+        )
+
+    def predict(self, sentence):
+        if not sentence:
+            return []
+
+        time_steps = len(sentence)
+        num_states = len(self.states)
+
+        delta = np.zeros((time_steps, num_states))
+        psi = np.zeros((time_steps, num_states), dtype=int)
+
+        state_list = list(self.states.keys())
+        first_word_idx = self.observations.get(sentence[0], None)
+
+        for j in range(num_states):
+            if first_word_idx is None:
+                delta[0, j] = self.start_prob[j]
+            else:
+                delta[0, j] = self.start_prob[j] * self.emission_prob[j, first_word_idx]
+
+        for t in range(1, time_steps):
+            word_idx = self.observations.get(sentence[t], None)
+
+            for j in range(num_states):
+                probs = delta[t - 1] * self.transition_prob[:, j]
+                psi[t, j] = np.argmax(probs)
+
+                if word_idx is None:
+                    delta[t, j] = np.max(probs)
+                else:
+                    delta[t, j] = np.max(probs) * self.emission_prob[j, word_idx]
+
+        best_path = np.zeros(time_steps, dtype=int)
+        best_path[time_steps - 1] = np.argmax(delta[time_steps - 1])
+
+        for t in range(time_steps - 2, -1, -1):
+            best_path[t] = psi[t + 1, best_path[t + 1]]
+
+        predicted_tags = [state_list[i] for i in best_path]
+        return list(zip(sentence, predicted_tags))
+
+
+if __name__ == "__main__":
+    tagged_corpus = [
+        [("The", "DET"), ("cat", "NOUN"), ("runs", "VERB")],
+        [("A", "DET"), ("dog", "NOUN"), ("barks", "VERB")],
+    ]
+
+    test_sentence = ["The", "dog", "runs"]
+
+    hmm_tagger = HMM_POS_Tagger()
+    hmm_tagger.train(tagged_corpus)
+
+    predicted_tags = hmm_tagger.predict(test_sentence)
+    print(predicted_tags)
+
+
+==============================
+exp12.py
+==============================
+
+"""Experiment 12 - Text Classification."""
+
+from sklearn.datasets import fetch_20newsgroups
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics import accuracy_score, classification_report
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import MultinomialNB
+
+
+categories = ["alt.atheism", "soc.religion.christian", "comp.graphics", "sci.med"]
+
+newsgroups = fetch_20newsgroups(
+    subset="all",
+    categories=categories,
+    shuffle=True,
+    random_state=42,
+)
+
+X_train_text, X_test_text, y_train, y_test = train_test_split(
+    newsgroups.data,
+    newsgroups.target,
+    test_size=0.2,
+    random_state=42,
+)
+
+vectorizer = TfidfVectorizer(stop_words="english", max_features=1000)
+X_train = vectorizer.fit_transform(X_train_text)
+X_test = vectorizer.transform(X_test_text)
+
+X_train, X_val, y_train, y_val = train_test_split(
+    X_train,
+    y_train,
+    test_size=0.2,
+    random_state=42,
+)
+
+clf = MultinomialNB()
+clf.fit(X_train, y_train)
+
+y_val_pred = clf.predict(X_val)
+val_accuracy = accuracy_score(y_val, y_val_pred)
+print("Validation Accuracy:", val_accuracy)
+print("\nClassification Report (Validation Set):")
+print(classification_report(y_val, y_val_pred, target_names=newsgroups.target_names))
+
+y_test_pred = clf.predict(X_test)
+test_accuracy = accuracy_score(y_test, y_test_pred)
+print("\nTest Accuracy:", test_accuracy)
+print("\nClassification Report (Test Set):")
+print(classification_report(y_test, y_test_pred, target_names=newsgroups.target_names))
+
+
+==============================
+tokenization_example.py
+==============================
+
+"""Tokenization Example."""
+
+from nltk.tokenize import word_tokenize, sent_tokenize
+
+
+text = "Natural Language Processing is interesting. It helps computers understand text."
+
+print("Sentence Tokenization:")
+print(sent_tokenize(text))
+
+print("\nWord Tokenization:")
+print(word_tokenize(text))
+
+
+==============================
+stopwords_example.py
+==============================
+
+"""Stopwords Removal Example."""
+
+from nltk.corpus import stopwords
+from nltk.tokenize import word_tokenize
+
+
+text = "This is a simple example showing how to remove stopwords from a sentence."
+stop_words = set(stopwords.words("english"))
+words = word_tokenize(text)
+filtered_words = [word for word in words if word.lower() not in stop_words]
+
+print("Original Words:")
+print(words)
+
+print("\nAfter Removing Stopwords:")
+print(filtered_words)
+
+
+==============================
+stemming_example.py
+==============================
+
+"""Stemming Example."""
+
+from nltk.stem import PorterStemmer
+from nltk.tokenize import word_tokenize
+
+
+text = "playing played plays easily fairly running runner"
+words = word_tokenize(text)
+stemmer = PorterStemmer()
+stemmed_words = [stemmer.stem(word) for word in words]
+
+print("Original Words:")
+print(words)
+
+print("\nStemmed Words:")
+print(stemmed_words)
+
+
+==============================
+lemmatization_example.py
+==============================
+
+"""Lemmatization Example."""
+
+from nltk.stem import WordNetLemmatizer
+from nltk.tokenize import word_tokenize
+
+
+text = "rocks corpora better running geese"
+words = word_tokenize(text)
+lemmatizer = WordNetLemmatizer()
+lemmatized_words = [lemmatizer.lemmatize(word) for word in words]
+
+print("Original Words:")
+print(words)
+
+print("\nLemmatized Words:")
+print(lemmatized_words)
+
+
+==============================
+pos_tagging_example.py
+==============================
+
+"""POS Tagging Example."""
+
+from nltk import pos_tag
+from nltk.tokenize import word_tokenize
+
+
+text = "The quick brown fox jumps over the lazy dog"
+words = word_tokenize(text)
+tagged_words = pos_tag(words)
+
+print("POS Tagged Words:")
+print(tagged_words)
+
+
+==============================
+chunking_example.py
+==============================
+
+"""Chunking Example."""
+
+import nltk
+from nltk import pos_tag
+from nltk.chunk import ne_chunk
+from nltk.tokenize import word_tokenize
+
+
+text = "The little yellow dog barked at the cat"
+words = word_tokenize(text)
+tagged_words = pos_tag(words)
+
+grammar = "NP: {<DT>?<JJ>*<NN>}"
+chunk_parser = nltk.RegexpParser(grammar)
+chunked_output = chunk_parser.parse(tagged_words)
+
+print(chunked_output)
+
+
+==============================
+ner_example.py
+==============================
+
+"""Named Entity Recognition Example."""
+
+import nltk
+from nltk.chunk import ne_chunk
+from nltk.tag import pos_tag
+from nltk.tokenize import word_tokenize
+
+
+text = "Barack Obama was born in Hawaii and worked in Washington"
+words = word_tokenize(text)
+tagged_words = pos_tag(words)
+named_entities = ne_chunk(tagged_words)
+
+for entity in named_entities:
+    if isinstance(entity, nltk.tree.Tree):
+        entity_name = " ".join(word for word, _ in entity)
+        print(entity_name, "-", entity.label())
+
